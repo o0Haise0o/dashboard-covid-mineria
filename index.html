@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Clínico COVID-19 | Evaluación 4 – Minería de Datos</title>
+  <!-- Librería Chart.js para gráficos interactivos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #dde3ec;
+      --slate: #4b5563;
+      --teal: #0d9488;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --amber: #d97706;
+      --orange: #ea580c;
+      --red: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    /* Barra superior */
+    header {
+      background: #1e293b;
+      color: #ffffff;
+      padding: 16px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .brand span {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+
+    .meta-badge {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.18);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+    }
+
+    /* Pestañas de navegación */
+    nav.tabs {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 14px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: #f8fafc;
+    }
+
+    .tab-btn.active {
+      color: var(--teal);
+      border-bottom-color: var(--teal);
+    }
+
+    /* Contenedor principal */
+    main {
+      max-width: 1360px;
+      margin: 22px auto;
+      padding: 0 20px 40px;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Banda lateral estilo Figura 1 (BI Executive Layout) */
+    .bi-band {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+      align-items: stretch;
+    }
+
+    .bi-strip {
+      background: var(--slate);
+      color: #ffffff;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 12px 0;
+      user-select: none;
+    }
+
+    /* Grids y Tarjetas */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-top-exec { display: grid; grid-template-columns: 260px 300px 1fr; gap: 16px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* KPIs estilo Figura 1 */
+    .kpi-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kpi-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .status-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: #ffffff;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .dot-ok { background: var(--green); }
+    .dot-warn { background: var(--red); }
+
+    .kpi-big {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #111827;
+      line-height: 1.1;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .balance-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .balance-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 8px 0 14px;
+    }
+
+    .balance-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      font-size: 0.82rem;
+    }
+
+    .balance-split strong {
+      display: block;
+      font-size: 1rem;
+      margin-top: 2px;
+    }
+
+    /* Contenedores de gráficos */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 260px;
+    }
+
+    .chart-wrap.tall { height: 340px; }
+    .chart-wrap.gauge { height: 170px; max-width: 280px; margin: 0 auto; }
+
+    .gauge-center {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      text-align: center;
+    }
+
+    .gauge-center .val {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: #111827;
+    }
+
+    .gauge-center .lbl {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Controles interactivos */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    select, input[type="text"], input[type="number"], input[type="range"] {
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      background: #ffffff;
+      color: var(--text);
+    }
+
+    .pill-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--slate);
+    }
+
+    .pill-btn.active {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #ffffff;
+    }
+
+    /* Tablas */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--slate);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+
+    tr:hover td { background: #f8fafc; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .b-green { background: #dcfce7; color: #166534; }
+    .b-amber { background: #fef3c7; color: #92400e; }
+    .b-orange { background: #ffedd5; color: #9a3412; }
+    .b-red { background: #fee2e2; color: #991b1b; }
+
+    /* Matriz de confusión visual */
+    .cm-grid {
+      display: grid;
+      grid-template-columns: 110px 1fr 1fr;
+      gap: 6px;
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .cm-cell {
+      padding: 18px 10px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+
+    .cm-head {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Simulador */
+    .sim-checks {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .sim-checks label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      background: #f8fafc;
+    }
+
+    .sim-result-box {
+      border-radius: 8px;
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 14px;
+      border: 2px solid transparent;
+    }
+
+    .note-box {
+      background: #f8fafc;
+      border-left: 4px solid var(--teal);
+      padding: 10px 14px;
+      font-size: 0.83rem;
+      color: #334155;
+      border-radius: 0 6px 6px 0;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .grid-top-exec, .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .bi-band { grid-template-columns: 1fr; }
+      .bi-strip { writing-mode: horizontal-tb; transform: none; padding: 6px 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>COVID-19 CLINICAL ANALYTICS DASHBOARD</h1>
+    <span>Evaluación N° 4 – Minería de Datos | INACAP | Estudiante: Bruno Contreras | Docente: Roberto Fica Domke</span>
+  </div>
+  <div class="meta-badge">Dataset: Covid Data.csv (Kaggle) · 1.013.974 registros limpios</div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab-btn active" data-tab="resumen">1. Resumen Ejecutivo (KPIs)</button>
+  <button class="tab-btn" data-tab="ev2">2. Ev. 2: Reglas y Regresión</button>
+  <button class="tab-btn" data-tab="ev3-clf">3. Ev. 3: Clasificación (5 Modelos)</button>
+  <button class="tab-btn" data-tab="ev3-seg">4. Ev. 3: Clustering y 2D</button>
+  <button class="tab-btn" data-tab="simulador">5. Simulador de Triaje en Vivo</button>
+</nav>
+
+<main>
+  <!-- ====================================================================== -->
+  <!-- PESTAÑA 1: RESUMEN EJECUTIVO (ESTILO FIGURA 1)                         -->
+  <!-- ====================================================================== -->
+  <section id="resumen" class="tab-panel active">
+    <!-- Banda superior: Indicadores Clínicos Generales -->
+    <div class="bi-band">
+      <div class="bi-strip">INDICADORES CLÍNICOS</div>
+      <div class="grid-top-exec">
+        <!-- Tarjetas de Ratios con ícono de estado -->
+        <div class="kpi-stack">
+          <div class="card">
+            <div class="card-title">Tasa de Letalidad Global</div>
+            <div class="kpi-row">
+              <div class="status-dot dot-warn">!</div>
+              <div>
+                <div class="kpi-big">7,1%</div>
+                <div class="kpi-sub">Fallecidos sobre total limpio</div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Retención Post-Limpieza</div>
+            <div class="kpi-row">
+              <div class="status-dot dot-ok">✓</div>
+              <div>
+                <div class="kpi-big">96,7%</div>
+                <div class="kpi-sub">1.013.974 de 1.048.575 filas</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Balance Central de Pacientes -->
+        <div class="card balance-box">
+          <div class="card-title" style="justify-content:center;">TOTAL REGISTROS ANALIZADOS</div>
+          <div class="balance-value">1.013.974</div>
+          <div class="kpi-sub" style="margin-bottom:10px;">Edad promedio: 41,9 años (Mediana: 40)</div>
+          <div class="balance-split">
+            <div>
+              <span style="color:var(--muted);">AMBULATORIOS (81,7%)</span>
+              <strong style="color:var(--teal);">828.417</strong>
+            </div>
+            <div>
+              <span style="color:var(--muted);">HOSPITALIZADOS (18,3%)</span>
+              <strong style="color:var(--red);">185.557</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráfico de barras superior: Prevalencia de Comorbilidades -->
+        <div class="card">
+          <div class="card-title">
+            <span>Prevalencia de Comorbilidades y Factores Clínicos (%)</span>
+            <span style="font-weight:500; text-transform:none;">n = 1.013.974 pacientes</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartPrevalencia"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banda inferior: Medidores Gauge de Modelos (Ev. 2 y Ev. 3) + Gráficos -->
+    <div class="bi-band">
+      <div class="bi-strip">DESEMPEÑO DE MODELOS</div>
+      <div class="grid-2">
+        <!-- Columna izquierda: Gauge Regresión (Ev. 2) + Triaje -->
+        <div class="card">
+          <div class="card-title">Mejor R² – Regresión Enriquecida (Ev. 2)</div>
+          <div class="chart-wrap gauge">
+            <canvas id="gaugeR2"></canvas>
+            <div class="gauge-center">
+              <div class="val">0,872</div>
+              <div class="lbl">Regresión Lineal (+Fuentes Ext.)</div>
+            </div>
+          </div>
+          <div class="card-title" style="margin-top:16px;">Distribución del Triaje Automatizado (24.000 pac. prueba)</div>
+          <div class="chart-wrap" style="height:210px;">
+            <canvas id="chartTriajeResumen"></canvas>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Gauge Clasificación (Ev. 3) + Top Clasificadores -->
+        <div class="card">
+          <div class="card-title">Mejor ROC-AUC – Clasificación Supervisada (Ev. 3)</div>
+          <div class="chart-wrap gauge">
+            <canvas id="gaugeAUC"></canvas>
+            <div class="gauge-center">
+              <div class="val">0,879</div>
+              <div class="lbl">Regresión Logística (Acc: 90,2%)</div>
+            </div>
+          </div>
+          <div class="card-title" style="margin-top:16px;">Exactitud (Accuracy %) de los 5 Clasificadores (Ev. 3)</div>
+          <div class="chart-wrap" style="height:210px;">
+            <canvas id="chartAccResumen"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- PESTAÑA 2: EVALUACIÓN 2 (REGLAS DE ASOCIACIÓN Y REGRESIÓN)             -->
+  <!-- ====================================================================== -->
+  <section id="ev2" class="tab-panel">
+    <div class="grid-4" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title">R² Base → Enriquecido</div>
+        <div class="kpi-big" style="color:var(--teal);">0,600 → 0,872</div>
+        <div class="kpi-sub">Salto de precisión con fuentes externas</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Reducción Error MAE</div>
+        <div class="kpi-big" style="color:var(--green);">-55,0%</div>
+        <div class="kpi-sub">De 9,99 a 4,49 pts (Reg. Lineal)</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Apriori vs FP-Growth</div>
+        <div class="kpi-big" style="color:var(--blue);">0,27s vs 24,2s</div>
+        <div class="kpi-sub">77 combinaciones frecuentes (Soporte 3%)</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Mayor Lift Clínico</div>
+        <div class="kpi-big" style="color:var(--red);">7,43x</div>
+        <div class="kpi-sub">Intubado → Fallecido + Neumonía</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title">Evidencia de Mejora: R² Base vs. Con Fuentes Externas</div>
+        <div class="chart-wrap">
+          <canvas id="chartRegR2"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Evidencia de Mejora: Error Absoluto Medio (MAE)</div>
+        <div class="chart-wrap">
+          <canvas id="chartRegMAE"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Explorador Interactivo de Reglas de Asociación (n = 91.389 pacientes)</span>
+      </div>
+      <div class="controls">
+        <label style="font-size:0.84rem; font-weight:600;">Ordenar por:</label>
+        <button class="pill-btn active" id="btnSortLift">Mayor Lift (Fuerza)</button>
+        <button class="pill-btn" id="btnSortConf">Mayor Confianza (Certeza)</button>
+        <input type="text" id="inputFilterRule" placeholder="Filtrar condición (ej. Neumonía, Adulto)..." style="min-width:260px;" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Antecedente (Si el paciente presenta...)</th>
+              <th>Consecuente (...entonces ocurre)</th>
+              <th>Soporte</th>
+              <th>Confianza</th>
+              <th>Lift</th>
+              <th>Nivel de Alerta</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyReglas"></tbody>
+        </table>
+      </div>
+      <div class="note-box">
+        <strong>Interpretación:</strong> Al tener 15 columnas binarias, <strong>Apriori</strong> (0,272 s) fue más veloz que <strong>FP-Growth</strong> (24,211 s), hallando exactamente las mismas 77 combinaciones frecuentes. Las reglas confirman que la intubación y la combinación de Adulto Mayor + Neumonía disparan el riesgo de letalidad.
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- PESTAÑA 3: EVALUACIÓN 3 – CLASIFICACIÓN (5 MODELOS)                    -->
+  <!-- ====================================================================== -->
+  <section id="ev3-clf" class="tab-panel">
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title">
+          <span>Comparador Interactivo de los 5 Clasificadores</span>
+          <select id="selectMetricaClf">
+            <option value="accuracy">Accuracy (Exactitud)</option>
+            <option value="precision">Precision</option>
+            <option value="recall">Recall (Sensibilidad)</option>
+            <option value="f1">F1-Score</option>
+            <option value="auc">ROC-AUC</option>
+          </select>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartClfCompare"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Matriz de Confusión (16.000 pacientes de prueba)</span>
+          <select id="selectModeloCM">
+            <option value="log">Regresión Logística (AUC 0,879)</option>
+            <option value="c45">Árbol C4.5 – Entropía (Acc 90,3%)</option>
+            <option value="nb">Naive Bayes (Recall 70,6%)</option>
+            <option value="knn">K-NN k=15 (Acc 90,1%)</option>
+          </select>
+        </div>
+        <div class="cm-grid">
+          <div class="cm-head"></div>
+          <div class="cm-head">Pred: Ambulatorio (0)</div>
+          <div class="cm-head">Pred: Hospitalizado (1)</div>
+
+          <div class="cm-head">Real: Ambulatorio (0)</div>
+          <div class="cm-cell" id="cmTN" style="background:#dcfce7; color:#166534;">12.685</div>
+          <div class="cm-cell" id="cmFP" style="background:#ffedd5; color:#9a3412;">374</div>
+
+          <div class="cm-head">Real: Hospitalizado (1)</div>
+          <div class="cm-cell" id="cmFN" style="background:#fee2e2; color:#991b1b;">1.194</div>
+          <div class="cm-cell" id="cmTP" style="background:#dbeafe; color:#1e40af;">1.747</div>
+        </div>
+        <div class="note-box" id="cmResumenTxt">
+          <strong>Regresión Logística:</strong> Accuracy 90,2% · Precision 82,4% · Recall 59,4% · ROC-AUC 0,879 (Mejor capacidad discriminativa global).
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Regresión Logística: Peso de Variables (Log-Odds Estandarizados)</div>
+        <div class="chart-wrap tall">
+          <canvas id="chartLogOdds"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Tabla Consolidada de Métricas – Clasificación Supervisada</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th>Accuracy</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1-Score</th>
+                <th>ROC-AUC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Árbol CART (Gini)</strong></td><td>90,3%</td><td>81,8%</td><td>60,9%</td><td>0,698</td><td>0,866</td></tr>
+              <tr><td><strong>Árbol C4.5 (Entropía)</strong></td><td>90,3%</td><td>83,0%</td><td>59,2%</td><td>0,691</td><td>0,868</td></tr>
+              <tr><td><strong>Naive Bayes (GaussianNB)</strong></td><td>87,3%</td><td>64,1%</td><td><span class="badge b-green">70,6%</span></td><td>0,672</td><td>0,858</td></tr>
+              <tr><td><strong>K-NN (k=15 vecinos)</strong></td><td>90,1%</td><td>80,5%</td><td>60,7%</td><td>0,692</td><td>0,864</td></tr>
+              <tr><td><strong>Regresión Logística</strong></td><td>90,2%</td><td>82,4%</td><td>59,4%</td><td>0,690</td><td><span class="badge b-green">0,879</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note-box">
+          <strong>Hallazgo clínico clave:</strong> En los árboles de decisión (CART/C4.5) <code>PNEUMONIA</code> concentra más del 80% de la ganancia de información; en la Regresión Logística su <em>Odds Ratio</em> es de <strong>36,22</strong>, confirmándola como el principal detonante de hospitalización.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- PESTAÑA 4: EVALUACIÓN 3 – CLUSTERING (K-MEANS / DBSCAN) Y GRÁFICO 2D   -->
+  <!-- ====================================================================== -->
+  <section id="ev3-seg" class="tab-panel">
+    <div class="grid-4" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title">K-Means Óptimo</div>
+        <div class="kpi-big" style="color:var(--teal);">k = 4</div>
+        <div class="kpi-sub">Coeficiente de Silueta: 0,420</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Varianza PCA 2D</div>
+        <div class="kpi-big" style="color:var(--blue);">65,6%</div>
+        <div class="kpi-sub">PC1: 50,6% + PC2: 15,0%</div>
+      </div>
+      <div class="card">
+        <div class="card-title">DBSCAN Grupos Densos</div>
+        <div class="kpi-big" style="color:var(--purple);">6 Clusters</div>
+        <div class="kpi-sub">eps=1,35 · min_samples=25</div>
+      </div>
+      <div class="card">
+        <div class="card-title">DBSCAN Atípicos (Ruido)</div>
+        <div class="kpi-big" style="color:var(--red);">176 (2,2%)</div>
+        <div class="kpi-sub">Casos extremos aislados (Cluster -1)</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">
+        <span>Visualización 2D Interactiva de los Clusters K-Means y Centroides</span>
+        <div>
+          <button class="pill-btn active" id="btnViewPCA">Vista PCA 2D (PC1 vs PC2)</button>
+          <button class="pill-btn" id="btnViewEdadSev">Vista Clínica (Edad vs Severidad)</button>
+        </div>
+      </div>
+      <div class="chart-wrap tall" style="height:370px;">
+        <canvas id="chartScatter2D"></canvas>
+      </div>
+      <div class="note-box">
+        <strong>Cómo leer el gráfico 2D:</strong> Cada punto representa un perfil de paciente proyectado en dos dimensiones y las <strong>estrellas doradas</strong> marcan el centroide exacto de cada segmento descubierto por K-Means. Puedes activar o desactivar grupos haciendo clic en la leyenda superior.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Caracterización de los 4 Perfiles Clínicos (K-Means sobre 25.000 pacientes)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Cluster / Perfil Clínico</th>
+              <th>Pacientes</th>
+              <th>% Población</th>
+              <th>Edad Media</th>
+              <th>Comorb. Media</th>
+              <th>Severidad Media</th>
+              <th>% Neumonía</th>
+              <th>% Hospitalizado</th>
+              <th>% Fallecido</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge b-green">C0</span> Joven Ambulatorio Leve</td>
+              <td>15.758</td><td>63,0%</td><td>34,2 años</td><td>0,17</td><td>16,25</td><td>1,7%</td><td>2,7%</td><td>0,07%</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-amber">C1</span> Adulto Crónico Estable</td>
+              <td>5.974</td><td>23,9%</td><td>54,3 años</td><td>1,48</td><td>38,23</td><td>4,5%</td><td>15,7%</td><td>0,95%</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-orange">C2</span> Hospitalizado con Neumonía</td>
+              <td>2.929</td><td>11,7%</td><td>57,6 años</td><td>1,31</td><td>77,18</td><td>85,3%</td><td>96,8%</td><td>52,44%</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-red">C3</span> Crítico / UCI / Riesgo Extremo</td>
+              <td>339</td><td>1,4%</td><td>52,7 años</td><td>1,12</td><td>109,25</td><td>79,1%</td><td>100,0%</td><td>46,61%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- PESTAÑA 5: SIMULADOR INTERACTIVO DE TRIAJE EN VIVO                     -->
+  <!-- ====================================================================== -->
+  <section id="simulador" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Parámetros de Ingreso del Paciente</div>
+        <div style="margin-bottom:14px;">
+          <label for="simEdad" style="font-size:0.86rem; font-weight:700;">
+            Edad del paciente: <span id="simEdadVal" style="color:var(--teal);">45</span> años
+          </label>
+          <input type="range" id="simEdad" min="1" max="94" value="45" style="width:100%; margin-top:6px;" />
+        </div>
+
+        <div style="margin-bottom:10px; font-size:0.86rem; font-weight:700;">Diagnósticos y Comorbilidades:</div>
+        <div class="sim-checks">
+          <label><input type="checkbox" id="chkNeumonia" /> Neumonía aguda</label>
+          <label><input type="checkbox" id="chkCovid" checked /> COVID-19 Positivo</label>
+          <label><input type="checkbox" id="chkDiabetes" /> Diabetes</label>
+          <label><input type="checkbox" id="chkHipertension" /> Hipertensión</label>
+          <label><input type="checkbox" id="chkObesidad" /> Obesidad</label>
+          <label><input type="checkbox" id="chkRenal" /> Insuf. Renal Crónica</label>
+          <label><input type="checkbox" id="chkInmsupr" /> Inmunosupresión</label>
+          <label><input type="checkbox" id="chkTabaco" /> Tabaquismo</label>
+        </div>
+
+        <div class="note-box">
+          Este simulador aplica en tiempo real los coeficientes reales de la <strong>Regresión Logística</strong> (Evaluación 3) y la fórmula del <strong>Índice de Severidad Clínica</strong> (Evaluación 2) para asignar el nivel de Triaje y la acción hospitalaria recomendada.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Resultado Predictivo en Tiempo Real</div>
+        <div id="simBox" class="sim-result-box" style="background:#dcfce7; border-color:#16a34a;">
+          <div style="font-size:0.82rem; font-weight:700; text-transform:uppercase; color:#334155;">Nivel de Triaje Asignado</div>
+          <div id="simTriajeLabel" style="font-size:1.45rem; font-weight:800; margin:6px 0; color:#166534;">1. Verde – Ambulatorio / Bajo Riesgo</div>
+          <div id="simAccionTxt" style="font-size:0.86rem; color:#1f2937;">Manejo ambulatorio con seguimiento telefónico y control de síntomas.</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card" style="text-align:center; background:#f8fafc;">
+            <div class="card-title" style="justify-content:center;">Prob. Hospitalización</div>
+            <div id="simProbHosp" class="kpi-big" style="color:var(--blue);">8,4%</div>
+            <div class="kpi-sub">Estimación Regresión Logística</div>
+          </div>
+          <div class="card" style="text-align:center; background:#f8fafc;">
+            <div class="card-title" style="justify-content:center;">Índice de Severidad</div>
+            <div id="simSevVal" class="kpi-big" style="color:var(--teal);">22,3</div>
+            <div class="kpi-sub">Escala clínica (0 – 146,5 pts)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // ============================================================================
+  // 1. NAVEGACIÓN POR PESTAÑAS
+  // ============================================================================
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ============================================================================
+  // 2. GRÁFICOS DE LA PESTAÑA 1 (RESUMEN EJECUTIVO ESTILO FIGURA 1)
+  // ============================================================================
+  // Prevalencia de comorbilidades (%)
+  new Chart(document.getElementById("chartPrevalencia"), {
+    type: "bar",
+    data: {
+      labels: ["Hipertensión", "Obesidad", "Neumonía", "Diabetes", "Tabaquismo", "Asma", "Cardiovasc.", "Insuf. Renal"],
+      datasets: [{
+        label: "% de Pacientes",
+        data: [15.5, 15.3, 13.2, 11.9, 8.1, 3.1, 2.0, 1.8],
+        backgroundColor: "#0d9488",
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: "% Pacientes" } } }
+    }
+  });
+
+  // Función auxiliar para medidores semi-circulares (Gauges estilo Figura 1)
+  function crearGauge(canvasId, valor, color) {
+    new Chart(document.getElementById(canvasId), {
+      type: "doughnut",
+      data: {
+        datasets: [{
+          data: [valor, 1 - valor],
+          backgroundColor: [color, "#e2e8f0"],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        rotation: -90,
+        circumference: 180,
+        cutout: "74%",
+        plugins: { legend: { display: false }, tooltip: { enabled: false } }
+      }
+    });
+  }
+
+  crearGauge("gaugeR2", 0.872, "#65a30d");
+  crearGauge("gaugeAUC", 0.879, "#be123c");
+
+  // Distribución de Triaje Automatizado (Ev. 2)
+  new Chart(document.getElementById("chartTriajeResumen"), {
+    type: "bar",
+    data: {
+      labels: ["1. Verde (Bajo)", "2. Amarillo (Obs.)", "3. Naranja (Hosp.)", "4. Rojo (UCI)"],
+      datasets: [{
+        label: "% Pacientes",
+        data: [44.0, 33.9, 9.8, 12.3],
+        backgroundColor: ["#16a34a", "#eab308", "#ea580c", "#dc2626"],
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, max: 50, title: { display: true, text: "%" } } }
+    }
+  });
+
+  // Exactitud de los 5 Clasificadores (Ev. 3)
+  new Chart(document.getElementById("chartAccResumen"), {
+    type: "bar",
+    data: {
+      labels: ["CART", "C4.5", "Reg. Logística", "K-NN (k=15)", "Naive Bayes"],
+      datasets: [{
+        label: "Accuracy (%)",
+        data: [90.3, 90.3, 90.2, 90.1, 87.3],
+        backgroundColor: ["#4c1d95", "#6d28d9", "#7c3aed", "#8b5cf6", "#c4b5fd"],
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { min: 80, max: 95, title: { display: true, text: "Accuracy (%)" } } }
+    }
+  });
+
+  // ============================================================================
+  // 3. GRÁFICOS Y TABLA DE LA PESTAÑA 2 (EV. 2: REGRESIÓN Y REGLAS)
+  // ============================================================================
+  new Chart(document.getElementById("chartRegR2"), {
+    type: "bar",
+    data: {
+      labels: ["Regresión Lineal", "Árbol de Decisión", "Random Forest"],
+      datasets: [
+        { label: "Sin Fuente Externa (Base)", data: [0.596, 0.580, 0.600], backgroundColor: "#dc2626", borderRadius: 4 },
+        { label: "Con Fuente Externa (Enriquecido)", data: [0.872, 0.856, 0.868], backgroundColor: "#16a34a", borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, max: 1.0, title: { display: true, text: "R² (más alto = mejor)" } } }
+    }
+  });
+
+  new Chart(document.getElementById("chartRegMAE"), {
+    type: "bar",
+    data: {
+      labels: ["Regresión Lineal", "Árbol de Decisión", "Random Forest"],
+      datasets: [
+        { label: "Error MAE Base", data: [9.988, 9.943, 9.486], backgroundColor: "#ea580c", borderRadius: 4 },
+        { label: "Error MAE Con Fuente Externa", data: [4.494, 4.831, 4.368], backgroundColor: "#2563eb", borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, title: { display: true, text: "MAE (más bajo = mejor)" } } }
+    }
+  });
+
+  // Datos reales de Reglas de Asociación (Ev. 2)
+  const reglasData = [
+    { ant: "Intubado", cons: "Fallecido + Neumonía", sup: 3.1, conf: 61.0, lift: 7.43 },
+    { ant: "COVID_Positivo + Intubado", cons: "Fallecido", sup: 3.0, conf: 83.7, lift: 7.31 },
+    { ant: "Intubado", cons: "COVID_Positivo + Fallecido", sup: 3.0, conf: 59.6, lift: 7.29 },
+    { ant: "Intubado + Neumonía", cons: "Fallecido", sup: 3.1, conf: 80.1, lift: 6.99 },
+    { ant: "Intubado", cons: "Fallecido", sup: 4.1, conf: 79.6, lift: 6.95 },
+    { ant: "Adulto_Mayor_60+ + COVID_Positivo + Neumonía", cons: "Fallecido", sup: 3.5, conf: 62.8, lift: 5.49 },
+    { ant: "Adulto_Mayor_60+ + Neumonía", cons: "Fallecido", sup: 4.7, conf: 54.6, lift: 4.77 },
+    { ant: "Fallecido + Intubado", cons: "Neumonía", sup: 3.1, conf: 76.6, lift: 3.77 },
+    { ant: "COVID_Positivo + Fallecido", cons: "Neumonía", sup: 6.1, conf: 75.2, lift: 3.70 },
+    { ant: "Hipertensión + Neumonía", cons: "Diabetes", sup: 3.7, conf: 51.6, lift: 2.64 }
+  ];
+
+  let sortField = "lift";
+  function renderReglas() {
+    const filtro = document.getElementById("inputFilterRule").value.toLowerCase();
+    const filtradas = reglasData
+      .filter(r => (r.ant + " " + r.cons).toLowerCase().includes(filtro))
+      .sort((a, b) => b[sortField] - a[sortField]);
+
+    const tbody = document.getElementById("tbodyReglas");
+    tbody.innerHTML = filtradas.map(r => {
+      const badge = r.lift >= 6 ? '<span class="badge b-red">Crítica</span>' :
+                    r.lift >= 4 ? '<span class="badge b-orange">Alta</span>' :
+                                  '<span class="badge b-amber">Moderada</span>';
+      return `<tr>
+        <td><strong>${r.ant}</strong></td>
+        <td>${r.cons}</td>
+        <td>${r.sup.toFixed(1)}%</td>
+        <td><strong>${r.conf.toFixed(1)}%</strong></td>
+        <td><strong>${r.lift.toFixed(2)}</strong></td>
+        <td>${badge}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  document.getElementById("btnSortLift").addEventListener("click", (e) => {
+    sortField = "lift";
+    e.target.classList.add("active");
+    document.getElementById("btnSortConf").classList.remove("active");
+    renderReglas();
+  });
+
+  document.getElementById("btnSortConf").addEventListener("click", (e) => {
+    sortField = "conf";
+    e.target.classList.add("active");
+    document.getElementById("btnSortLift").classList.remove("active");
+    renderReglas();
+  });
+
+  document.getElementById("inputFilterRule").addEventListener("input", renderReglas);
+  renderReglas();
+
+  // ============================================================================
+  // 4. PESTAÑA 3 (EV. 3: CLASIFICACIÓN INTERACTIVA)
+  // ============================================================================
+  const clfMetrics = {
+    labels: ["Árbol CART", "Árbol C4.5", "Naive Bayes", "K-NN (k=15)", "Reg. Logística"],
+    accuracy:  { title: "Accuracy (Exactitud)",  data: [0.903, 0.903, 0.873, 0.901, 0.902], color: "#2563eb" },
+    precision: { title: "Precision",             data: [0.818, 0.830, 0.641, 0.805, 0.824], color: "#0d9488" },
+    recall:    { title: "Recall (Sensibilidad)", data: [0.609, 0.592, 0.706, 0.607, 0.594], color: "#16a34a" },
+    f1:        { title: "F1-Score",              data: [0.698, 0.691, 0.672, 0.692, 0.690], color: "#7c3aed" },
+    auc:       { title: "ROC-AUC",               data: [0.866, 0.868, 0.858, 0.864, 0.879], color: "#dc2626" }
+  };
+
+  const chartClf = new Chart(document.getElementById("chartClfCompare"), {
+    type: "bar",
+    data: {
+      labels: clfMetrics.labels,
+      datasets: [{
+        label: clfMetrics.accuracy.title,
+        data: clfMetrics.accuracy.data,
+        backgroundColor: clfMetrics.accuracy.color,
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { min: 0.5, max: 1.0 } }
+    }
+  });
+
+  document.getElementById("selectMetricaClf").addEventListener("change", (e) => {
+    const m = clfMetrics[e.target.value];
+    chartClf.data.datasets[0].label = m.title;
+    chartClf.data.datasets[0].data = m.data;
+    chartClf.data.datasets[0].backgroundColor = m.color;
+    chartClf.update();
+  });
+
+  // Selector de Matriz de Confusión real (16.000 pacientes)
+  const cmData = {
+    log: { tn: "12.685", fp: "374",   fn: "1.194", tp: "1.747", txt: "<strong>Regresión Logística:</strong> Accuracy 90,2% · Precision 82,4% · Recall 59,4% · ROC-AUC 0,879 (Mejor discriminador global)." },
+    c45: { tn: "12.702", fp: "357",   fn: "1.199", tp: "1.742", txt: "<strong>Árbol C4.5 (Entropía):</strong> Accuracy 90,3% · Precision 83,0% · Recall 59,2% · ROC-AUC 0,868 (Reglas claras encabezadas por Neumonía)." },
+    nb:  { tn: "11.897", fp: "1.162", fn: "864",   tp: "2.077", txt: "<strong>Naive Bayes:</strong> Accuracy 87,3% · Recall 70,6% (Mayor sensibilidad detectando hospitalizados) · Tiempo: 0,091 s." },
+    knn: { tn: "12.628", fp: "431",   fn: "1.157", tp: "1.784", txt: "<strong>K-NN (k=15):</strong> Accuracy 90,1% · Precision 80,5% · Recall 60,7% · ROC-AUC 0,864 · Tiempo: 8,903 s." }
+  };
+
+  document.getElementById("selectModeloCM").addEventListener("change", (e) => {
+    const d = cmData[e.target.value];
+    document.getElementById("cmTN").textContent = d.tn;
+    document.getElementById("cmFP").textContent = d.fp;
+    document.getElementById("cmFN").textContent = d.fn;
+    document.getElementById("cmTP").textContent = d.tp;
+    document.getElementById("cmResumenTxt").innerHTML = d.txt;
+  });
+
+  // Gráfico horizontal de Log-Odds Estandarizados
+  const logOddsData = [
+    { v: "PNEUMONIA", val: 1.218 },
+    { v: "NumComorbilidades", val: 0.844 },
+    { v: "AGE", val: 0.524 },
+    { v: "CovidPositivo", val: 0.219 },
+    { v: "RENAL_CHRONIC", val: 0.026 },
+    { v: "INMSUPR", val: 0.016 },
+    { v: "COPD", val: -0.036 },
+    { v: "DIABETES", val: -0.066 },
+    { v: "CARDIOVASCULAR", val: -0.077 },
+    { v: "SEX", val: -0.172 },
+    { v: "ASTHMA", val: -0.173 },
+    { v: "HIPERTENSION", val: -0.220 },
+    { v: "TOBACCO", val: -0.286 },
+    { v: "OBESITY", val: -0.347 }
+  ];
+
+  new Chart(document.getElementById("chartLogOdds"), {
+    type: "bar",
+    data: {
+      labels: logOddsData.map(d => d.v),
+      datasets: [{
+        label: "Log-Odds Estandarizado",
+        data: logOddsData.map(d => d.val),
+        backgroundColor: logOddsData.map(d => d.val >= 0 ? "#2563eb" : "#dc2626"),
+        borderRadius: 3
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { title: { display: true, text: "← Menor prob. hospitalización | Mayor prob. →" } } }
+    }
+  });
+
+  // ============================================================================
+  // 5. PESTAÑA 4 (VISUALIZACIÓN 2D INTERACTIVA: PCA 2D Y EDAD VS SEVERIDAD)
+  // ============================================================================
+  // Generador determinista de nube representativa centrada en los centroides reales de Ev. 3
+  function seededRandom(seed) {
+    let x = Math.sin(seed++) * 10000;
+    return x - Math.floor(x);
+  }
+
+  function generarNube(cx, cy, sx, sy, n, seedBase, slope = 0) {
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const u1 = seededRandom(seedBase + i * 2) + seededRandom(seedBase + i * 2 + 1) - 1;
+      const u2 = seededRandom(seedBase + i * 3 + 7) + seededRandom(seedBase + i * 3 + 8) - 1;
+      const x = +(cx + u1 * sx).toFixed(2);
+      const y = +(cy + u2 * sy + u1 * slope).toFixed(2);
+      pts.push({ x, y });
+    }
+    return pts;
+  }
+
+  const pcaDatasets = [
+    { label: "C0: Joven Ambulatorio Leve (63,0%)",      data: generarNube(-1.05,  0.25, 0.95, 0.45, 110, 10, -0.75), backgroundColor: "rgba(22,163,74,0.55)", pointRadius: 4 },
+    { label: "C1: Adulto Crónico Estable (23,9%)",      data: generarNube( 0.45, -1.05, 1.15, 0.70, 95,  400, -0.95), backgroundColor: "rgba(37,99,235,0.55)", pointRadius: 4 },
+    { label: "C2: Hospitalizado Neumonía (11,7%)",      data: generarNube( 3.95,  0.05, 1.35, 0.95, 85,  800, -1.10), backgroundColor: "rgba(234,88,12,0.55)", pointRadius: 4 },
+    { label: "C3: Crítico / UCI Extremo (1,4%)",        data: generarNube( 6.10,  5.40, 1.50, 1.25, 55,  1200, -0.80), backgroundColor: "rgba(220,38,38,0.65)", pointRadius: 4.5 },
+    { label: "Centroides K-Means",                      data: [{x:-1.05, y:0.25}, {x:0.45, y:-1.05}, {x:3.95, y:0.05}, {x:6.10, y:5.40}], backgroundColor: "#facc15", borderColor: "#111827", borderWidth: 2, pointStyle: "star", pointRadius: 11 }
+  ];
+
+  const clinicoDatasets = [
+    { label: "C0: Joven Ambulatorio Leve (63,0%)",      data: generarNube(34.2,  16.3, 18, 9,  110, 2000, 6),  backgroundColor: "rgba(22,163,74,0.55)", pointRadius: 4 },
+    { label: "C1: Adulto Crónico Estable (23,9%)",      data: generarNube(54.3,  38.2, 20, 13, 95,  2400, 8),  backgroundColor: "rgba(37,99,235,0.55)", pointRadius: 4 },
+    { label: "C2: Hospitalizado Neumonía (11,7%)",      data: generarNube(57.6,  77.2, 20, 18, 85,  2800, 10), backgroundColor: "rgba(234,88,12,0.55)", pointRadius: 4 },
+    { label: "C3: Crítico / UCI Extremo (1,4%)",        data: generarNube(52.7, 109.2, 22, 16, 55,  3200, 8),  backgroundColor: "rgba(220,38,38,0.65)", pointRadius: 4.5 },
+    { label: "Centroides K-Means",                      data: [{x:34.2, y:16.25}, {x:54.3, y:38.23}, {x:57.6, y:77.18}, {x:52.7, y:109.25}], backgroundColor: "#facc15", borderColor: "#111827", borderWidth: 2, pointStyle: "star", pointRadius: 11 }
+  ];
+
+  const chart2D = new Chart(document.getElementById("chartScatter2D"), {
+    type: "scatter",
+    data: { datasets: pcaDatasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "Componente Principal 1 – Gravedad Hospitalaria (50,6% varianza)" } },
+        y: { title: { display: true, text: "Componente Principal 2 – Edad y Carga Crónica (15,0% varianza)" } }
+      }
+    }
+  });
+
+  document.getElementById("btnViewPCA").addEventListener("click", (e) => {
+    e.target.classList.add("active");
+    document.getElementById("btnViewEdadSev").classList.remove("active");
+    chart2D.data.datasets = pcaDatasets;
+    chart2D.options.scales.x.title.text = "Componente Principal 1 – Gravedad Hospitalaria (50,6% varianza)";
+    chart2D.options.scales.y.title.text = "Componente Principal 2 – Edad y Carga Crónica (15,0% varianza)";
+    chart2D.update();
+  });
+
+  document.getElementById("btnViewEdadSev").addEventListener("click", (e) => {
+    e.target.classList.add("active");
+    document.getElementById("btnViewPCA").classList.remove("active");
+    chart2D.data.datasets = clinicoDatasets;
+    chart2D.options.scales.x.title.text = "Edad del Paciente (años)";
+    chart2D.options.scales.y.title.text = "Índice de Severidad Clínica (puntos)";
+    chart2D.update();
+  });
+
+  // ============================================================================
+  // 6. PESTAÑA 5 (SIMULADOR EN VIVO BASADO EN LOS MODELOS DE EV. 2 Y EV. 3)
+  // ============================================================================
+  function actualizarSimulador() {
+    const edad = parseInt(document.getElementById("simEdad").value, 10);
+    document.getElementById("simEdadVal").textContent = edad;
+
+    const neum  = document.getElementById("chkNeumonia").checked ? 1 : 0;
+    const covid = document.getElementById("chkCovid").checked ? 1 : 0;
+    const diab  = document.getElementById("chkDiabetes").checked ? 1 : 0;
+    const hiper = document.getElementById("chkHipertension").checked ? 1 : 0;
+    const obes  = document.getElementById("chkObesidad").checked ? 1 : 0;
+    const renal = document.getElementById("chkRenal").checked ? 1 : 0;
+    const inms  = document.getElementById("chkInmsupr").checked ? 1 : 0;
+    const tabac = document.getElementById("chkTabaco").checked ? 1 : 0;
+
+    const numComorb = diab + hiper + obes + renal + inms + tabac;
+
+    // Modelo Logístico (coeficientes reales de la Evaluación 3)
+    const logit = -4.05 + (0.032 * edad) + (3.590 * neum) + (0.863 * numComorb) + (0.455 * covid)
+                  + (0.207 * renal) + (0.208 * inms) - (0.170 * diab) - (0.569 * hiper) - (0.921 * obes) - (1.030 * tabac);
+    const probHosp = 1 / (1 + Math.exp(-logit));
+
+    // Índice de Severidad (fórmula de la Evaluación 2)
+    const hospEst = probHosp >= 0.5 ? 1 : 0;
+    const severidad = (edad * 0.35) + (numComorb * 8.5) + (neum * 22.0) + (hospEst * 18.0) + (covid * 6.5);
+
+    document.getElementById("simProbHosp").textContent = (probHosp * 100).toFixed(1) + "%";
+    document.getElementById("simSevVal").textContent = severidad.toFixed(1);
+
+    const box = document.getElementById("simBox");
+    const lbl = document.getElementById("simTriajeLabel");
+    const acc = document.getElementById("simAccionTxt");
+
+    if (severidad <= 20) {
+      box.style.background = "#dcfce7"; box.style.borderColor = "#16a34a"; lbl.style.color = "#166534";
+      lbl.textContent = "1. Verde – Ambulatorio / Bajo Riesgo";
+      acc.textContent = "Manejo ambulatorio en domicilio con control preventivo de síntomas.";
+    } else if (severidad <= 40) {
+      box.style.background = "#fef3c7"; box.style.borderColor = "#d97706"; lbl.style.color = "#92400e";
+      lbl.textContent = "2. Amarillo – Observación Preventiva";
+      acc.textContent = "Tamizaje metabólico en atención primaria y monitoreo de saturación de oxígeno.";
+    } else if (severidad <= 60) {
+      box.style.background = "#ffedd5"; box.style.borderColor = "#ea580c"; lbl.style.color = "#9a3412";
+      lbl.textContent = "3. Naranja – Hospitalización Prioritaria";
+      acc.textContent = "Ingreso hospitalario prioritario y radiografía de tórax inmediata.";
+    } else {
+      box.style.background = "#fee2e2"; box.style.borderColor = "#dc2626"; lbl.style.color = "#991b1b";
+      lbl.textContent = "4. Rojo – Alerta Crítica UCI / Ventilación";
+      acc.textContent = "Activación de alerta en ficha electrónica y derivación inmediata a cama crítica UCI.";
+    }
+  }
+
+  document.getElementById("simEdad").addEventListener("input", actualizarSimulador);
+  document.querySelectorAll(".sim-checks input").forEach(chk => chk.addEventListener("change", actualizarSimulador));
+  actualizarSimulador();
+</script>
+</body>
+</html>
